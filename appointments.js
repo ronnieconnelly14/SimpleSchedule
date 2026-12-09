@@ -1,9 +1,19 @@
+// =========================================================
+// STEP 7 — Show, filter, add and cancel appointments
+// The data lives in a JavaScript array for now.
+// (It disappears when you refresh. Step 12 saves it in MongoDB.)
+// =========================================================
+
+// ---------- 1. Date helpers ----------
+
+// Turn a Date into text like "2026-12-03" (the same format as <input type="date">)
 function toDateString(date) {
   const month = String(date.getMonth() + 1).padStart(2, "0"); // 3 -> "03"
   const day = String(date.getDate()).padStart(2, "0");
   return date.getFullYear() + "-" + month + "-" + day;
 }
 
+// The date that is "days" days after today, as text
 function daysFromToday(days) {
   const date = new Date();
   date.setDate(date.getDate() + days);
@@ -24,6 +34,7 @@ function formatTime(timeText) {
 }
 
 // Turn "2026-12-03" into { month: "DEC", day: "3" }
+// (We split the text ourselves. new Date("2026-12-03") can show the wrong day in US time zones.)
 function splitDate(dateText) {
   const parts = dateText.split("-");   // ["2026", "12", "03"]
   const monthShort = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
@@ -33,7 +44,7 @@ function splitDate(dateText) {
   };
 }
 
-// ---------- Our data ----------
+// ---------- 2. Our data ----------
 
 let appointments = [
   { id: 1, guestName: "Jordan Miller", guestEmail: "jordan@example.com", date: daysFromToday(0), time: "10:00", type: "Project discussion", status: "upcoming" },
@@ -44,7 +55,7 @@ let appointments = [
 let nextId = 5;                 // the id for the next new appointment
 let currentFilter = "upcoming"; // which tab is selected
 
-// ---------- Find the elements we need ----------
+// ---------- 3. Find the elements we need ----------
 
 const appointmentList = document.getElementById("appointment-list");
 const recordsHeading = document.getElementById("records-heading");
@@ -55,9 +66,10 @@ const topbarNewButton = document.getElementById("topbar-new-button");
 const appointmentError = document.getElementById("appointment-error");
 const appointmentNotice = document.getElementById("appointment-notice");
 
-// ---------- Draw the list ----------
+// ---------- 4. Draw the list ----------
 
 function renderAppointments() {
+  // a) Keep only the appointments that match the selected tab
   const visible = appointments.filter(function (appointment) {
     if (currentFilter === "all") {
       return true;
@@ -65,12 +77,15 @@ function renderAppointments() {
     return appointment.status === currentFilter;
   });
 
+  // b) Sort by date, then time. "2026-12-03 10:00" text sorts correctly as text!
   visible.sort(function (a, b) {
     return (a.date + " " + a.time).localeCompare(b.date + " " + b.time);
   });
 
+  // c) Update the heading, e.g. "3 appointments"
   recordsHeading.textContent = visible.length + " appointments";
 
+  // d) Empty the list, then add one row per appointment
   appointmentList.innerHTML = "";
 
   if (visible.length === 0) {
@@ -81,6 +96,7 @@ function renderAppointments() {
   visible.forEach(function (appointment) {
     const dateParts = splitDate(appointment.date);
 
+    // Build the HTML "shape" of one row...
     const row = document.createElement("div");
     row.className = "appointment-row";
     row.innerHTML = `
@@ -95,7 +111,8 @@ function renderAppointments() {
       <div class="row-action"></div>
     `;
 
-
+    // ...then fill in the text with textContent.
+    // We never put user-typed text into innerHTML, so nobody can sneak HTML/JS into our page.
     row.querySelector(".month").textContent = dateParts.month;
     row.querySelector(".day-number").textContent = dateParts.day;
     row.querySelector(".appointment-name").textContent = appointment.guestName;
@@ -120,7 +137,7 @@ function renderAppointments() {
   });
 }
 
-// ---------- Cancel ----------
+// ---------- 5. Cancel ----------
 
 function cancelAppointment(id) {
   if (!confirm("Cancel this appointment?")) {
@@ -133,7 +150,7 @@ function cancelAppointment(id) {
   renderAppointments();
 }
 
-// ---------- Filter tabs ----------
+// ---------- 6. Filter tabs ----------
 
 filterButtons.forEach(function (button) {
   button.addEventListener("click", function () {
@@ -148,7 +165,7 @@ filterButtons.forEach(function (button) {
   });
 });
 
-// ---------- Show / hide the form ----------
+// ---------- 7. Show / hide the form ----------
 
 function openForm() {
   appointmentForm.classList.remove("hidden");
@@ -168,17 +185,19 @@ toggleFormButton.addEventListener("click", function () {
   }
 });
 
+// The blue button at the top of every page: go to Appointments and open the form.
+// showPage() was written in dashboard.js — both files share the same page, so we can use it here.
 topbarNewButton.addEventListener("click", function () {
   showPage("appointments");
   openForm();
 });
 
-// ---------- Add a new appointment ----------
+// ---------- 8. Add a new appointment ----------
 
 appointmentForm.addEventListener("submit", function (event) {
   event.preventDefault();
 
-  // Read the form
+  // a) Read the form
   const newAppointment = {
     id: nextId,
     guestName: document.getElementById("guest-name").value.trim(),
@@ -189,7 +208,7 @@ appointmentForm.addEventListener("submit", function (event) {
     status: "upcoming"
   };
 
-  // Check it
+  // b) Check it
   if (newAppointment.guestName.length < 2) {
     appointmentError.textContent = "Please enter the guest's name.";
     appointmentError.classList.remove("hidden");
@@ -201,7 +220,7 @@ appointmentForm.addEventListener("submit", function (event) {
     return;
   }
 
-  // Save it in our array and redraw
+  // c) Save it in our array and redraw
   appointmentError.classList.add("hidden");
   appointments.push(newAppointment);
   nextId = nextId + 1;
@@ -213,5 +232,5 @@ appointmentForm.addEventListener("submit", function (event) {
   renderAppointments();
 });
 
-// ---------- Draw the list when the page opens ----------
+// ---------- 9. Draw the list when the page opens ----------
 renderAppointments();
